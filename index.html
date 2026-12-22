@@ -21,7 +21,7 @@ button:disabled{opacity:.4;cursor:default}
 .seat{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:14px;border:3px solid transparent;font-weight:600}
 .seat.r{flex-direction:row-reverse}
 .seat.on{background:var(--panel);border-color:var(--c)}
-.seat.gone{visibility:hidden}
+.seat.gone{visibility:hidden;opacity:0}
 .seat small{display:block;font-weight:400}
 .die{width:64px;height:64px;padding:8px;border:0;background:none;perspective:300px;flex:none}
 .die:disabled{opacity:.65}
@@ -63,6 +63,7 @@ main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}bod
 .chip{padding:0;width:26px;height:26px;margin:2px 2px 0 0;font-weight:600}
 .chip.sel{background:var(--ink);color:var(--panel)}
 .chip:disabled{opacity:.6}
+:root[data-theme=dark] svg#board{filter:brightness(.72) saturate(.9)}
 .tk{cursor:default}.can{cursor:pointer}
 .ring{fill:none;stroke:#111;stroke-width:.09;stroke-dasharray:.2 .12;animation:spin 1s linear infinite}
 @keyframes spin{to{stroke-dashoffset:-.64}}
@@ -84,6 +85,7 @@ main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}bod
 <label>Voice calling names <input type="checkbox" id="voice" checked onchange="if(!this.checked&&window.speechSynthesis)speechSynthesis.cancel()"></label>
 <label>Voice language <select id="lang"><option value="en">English</option><option value="bn">বাংলা</option></select></label>
 <label>Roll all, then move <input type="checkbox" id="hold" checked></label>
+<label>Dark mode <input type="checkbox" id="dark"></label>
 <label>Blocking rule <input type="checkbox" id="block" checked></label>
 <button id="start">Start new game</button>
 <details><summary>Rules</summary>
@@ -379,6 +381,10 @@ addEventListener('keydown',e=>{
 });
 function sidebar(open){document.querySelector('aside').hidden=!open;$('show').hidden=open}
 $('hide').onclick=()=>sidebar(false);$('show').onclick=()=>sidebar(true);
+const root=document.documentElement;
+$('dark').checked=root.dataset.theme?root.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+const theme=()=>root.dataset.theme=$('dark').checked?'dark':'light';
+$('dark').onchange=theme;theme();
 draw();$('ask').showModal();
 </script>
 </body>
