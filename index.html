@@ -42,6 +42,11 @@ label{display:flex;justify-content:space-between;align-items:center;margin:6px 0
 #show{position:fixed;right:8px;bottom:0;margin-bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
 [hidden]{display:none!important}
 .fly{position:fixed;left:0;top:0;width:48px;height:48px;perspective:400px;pointer-events:none;z-index:4;filter:drop-shadow(4px 10px 5px #0007)}
+.cube b{border:0;border-radius:11px;padding:6px;background:radial-gradient(circle at 28% 22%,color-mix(in srgb,var(--c),#fff 60%),var(--c) 48%,color-mix(in srgb,var(--c),#000 38%));box-shadow:inset 0 0 0 1px #fff5,inset 2px 2px 4px #fff8,inset -3px -3px 7px #0006}
+.cube i{width:10px;height:10px;background:var(--pip,#fff);box-shadow:inset 1px 2px 3px #0008,0 1px 0 #fff7}
+.cube b:first-child i{width:11px;height:11px}
+.cube b{backface-visibility:hidden;border-radius:14px}
+.die{border-radius:16px}
 .tk{cursor:default}.can{cursor:pointer}
 .ring{fill:none;stroke:#111;stroke-width:.09;stroke-dasharray:.2 .12;animation:spin 1s linear infinite}
 @keyframes spin{to{stroke-dashoffset:-.64}}
@@ -104,7 +109,7 @@ function throwDie(n){
  die.firstChild.style.transform=end;
  document.querySelectorAll('.fly').forEach(e=>e.remove());
  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- const box=document.createElement('div');box.className='fly';box.style.setProperty('--c',COL[G.turn]);box.appendChild(cube);document.body.appendChild(box);
+ const box=document.createElement('div');box.className='fly';box.style.setProperty('--c',COL[G.turn]);box.style.setProperty('--pip',$('s'+G.turn).style.getPropertyValue('--pip'));box.appendChild(cube);document.body.appendChild(box);
  const sx=from.left+8,sy=from.top+8;
  const ex=b.left+b.width*(.3+Math.random()*.4)-24,ey=b.top+b.height*(.3+Math.random()*.4)-24;
  const s=Math.max(1,b.width/420);
@@ -125,6 +130,18 @@ function staticBoard(){
  HOME.forEach(([x,y,dx,dy],p)=>{for(let i=0;i<5;i++)s+=rect(x+dx*i,y+dy*i,1,1,COL[p])});
  ['6,6 6,9','6,6 9,6','9,6 9,9','6,9 9,9'].forEach((pt,p)=>s+=`<polygon points="${pt} 7.5,7.5" fill="${COL[p]}" stroke="#14302b" stroke-width=".03"/>`);
  return s;
+}
+function art(){
+ const ring=(cx,cy,n,d,rx,ry,fill,op)=>Array.from({length:n},(_,i)=>`<ellipse cx="${cx}" cy="${cy-d}" rx="${rx}" ry="${ry}" fill="${fill}" opacity="${op}" transform="rotate(${i*360/n} ${cx} ${cy})"/>`).join('');
+ let s='';
+ BASE.forEach(([x,y],p)=>{const a=x+3,b=y+3,c=COL[p];
+  s+=ring(a,b,12,1.25,.17,.55,c,.22)+ring(a,b,8,.55,.16,.38,c,.35)+ring(a,b,24,1.85,.05,.05,c,.8)+`<circle cx="${a}" cy="${b}" r=".22" fill="#e9b949"/>`;
+  [[.55,.55],[5.45,.55],[.55,5.45],[5.45,5.45]].forEach(([u,v])=>s+=ring(x+u,y+v,8,.22,.07,.18,'#fff',.85)+`<circle cx="${x+u}" cy="${y+v}" r=".09" fill="#ffd86b"/>`);
+  [[3,.5],[3,5.5],[.5,3],[5.5,3]].forEach(([u,v])=>s+=ring(x+u,y+v,4,.16,.07,.16,'#fff',.7));
+  s+=`<rect x="${x+1.12}" y="${y+1.12}" width="3.76" height="3.76" rx=".3" fill="none" stroke="#e9b949" stroke-width=".07"/>`;
+ });
+ HOME.forEach(([x,y,dx,dy],p)=>s+=`<path d="M-.15-.25L.2 0L-.15 .25" fill="none" stroke="${COL[p]}" stroke-width=".12" stroke-linecap="round" transform="translate(${x-dx+.5} ${y-dy+.5}) rotate(${p*90})"/>`);
+ return s+ring(7.5,7.5,8,.36,.12,.3,'#fff',.9)+`<circle cx="7.5" cy="7.5" r=".24" fill="#e9b949" stroke="#fff" stroke-width=".06"/>`;
 }
 function baseXY(p,k){return[BASE[p][0]+2+(k%2)*2,BASE[p][1]+2+(k>>1)*2]}
 function xy(p,k,pos){
@@ -201,7 +218,7 @@ function begin(people){
  const order=[0,2,1,3],total=$('fill').checked?4:Math.max(2,people),type=['off','off','off','off'];
  order.slice(0,total).forEach((p,i)=>type[p]=i<people?'human':'cpu');
  const inputs=document.querySelectorAll('#names input');
- sels.forEach((s,i)=>{const[n,c,d]=PAL[s.value];COLORS[i]=n;COL[i]=c;DARK[i]=d;$('s'+i).style.setProperty('--c',c);$('d'+i).setAttribute('aria-label',`Roll ${n} die`)});
+ sels.forEach((s,i)=>{const[n,c,d]=PAL[s.value];COLORS[i]=n;COL[i]=c;DARK[i]=d;$('s'+i).style.setProperty('--c',c);$('s'+i).style.setProperty('--pip',n=='Yellow'?'#3a2800':'#fff');$('d'+i).setAttribute('aria-label',`Roll ${n} die`)});
  NAMES.splice(0,4,...COLORS);
  inputs.forEach((inp,p)=>NAMES[p]=inp.value.trim()||COLORS[p]);
  NAMES.forEach((n,i)=>$('s'+i).querySelector('em').textContent=n);
