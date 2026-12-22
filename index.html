@@ -60,6 +60,9 @@ aside{box-sizing:border-box;width:280px;max-height:calc(var(--vh) - 2*var(--g));
 #s0{grid-area:a}#s1{grid-area:b}#s3{grid-area:c}#s2{grid-area:d}svg{grid-area:m;align-self:center}
 .seat,.seat.r{flex-direction:column;justify-content:center;height:auto;text-align:center;gap:2px}
 main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}body:has(aside[hidden]){--side:0px}}
+.chip{padding:0;width:26px;height:26px;margin:2px 2px 0 0;font-weight:600}
+.chip.sel{background:var(--ink);color:var(--panel)}
+.chip:disabled{opacity:.6}
 .tk{cursor:default}.can{cursor:pointer}
 .ring{fill:none;stroke:#111;stroke-width:.09;stroke-dasharray:.2 .12;animation:spin 1s linear infinite}
 @keyframes spin{to{stroke-dashoffset:-.64}}
@@ -79,10 +82,12 @@ main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}bod
 <div id="msg" aria-live="polite">Press Start new game.</div>
 <label>Sound effects <input type="checkbox" id="snd" checked></label>
 <label>Voice calling names <input type="checkbox" id="voice" checked onchange="if(!this.checked&&window.speechSynthesis)speechSynthesis.cancel()"></label>
+<label>Voice language <select id="lang"><option value="en">English</option><option value="bn">বাংলা</option></select></label>
+<label>Roll all, then move <input type="checkbox" id="hold" checked></label>
 <label>Blocking rule <input type="checkbox" id="block" checked></label>
 <button id="start">Start new game</button>
 <details><summary>Rules</summary>
-<p>Roll a 6 to bring a token out. A 6, a capture or reaching home gives another roll. Three 6s in a row ends your turn.</p>
+<p>Roll a 6 to bring a token out. A 6, a capture or reaching home gives another roll. With “Roll all, then move” on, keep rolling while you get 6s, then use each number on any guti. Three 6s in a row cancels them all and passes the turn.</p>
 <p>Landing on a rival sends it back to base, except on starred and coloured start squares. With blocking on, two rival tokens on one square can’t be passed or landed on.</p>
 <p>You need the exact number to finish. Get all four home to win.</p>
 <p>Press Space to roll, or 1–4 to move a token.</p></details>
@@ -92,6 +97,7 @@ main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}bod
 <dialog id="ask" aria-labelledby="q">
 <p>Name and colour for each corner<br><small>2 players use top left and bottom right. 3 add top right.</small></p>
 <div id="names"><input maxlength="14" placeholder="Top left" aria-label="Top left player name"><input maxlength="14" placeholder="Top right" aria-label="Top right player name"><input maxlength="14" placeholder="Bottom right" aria-label="Bottom right player name"><input maxlength="14" placeholder="Bottom left" aria-label="Bottom left player name"></div>
+<p>Board side: <select id="game"><option value="l">Ludo</option><option value="s">Snakes and ladders (back)</option></select></p>
 <h2 id="q">How many people are playing?</h2>
 <div><button class="n">1</button><button class="n">2</button><button class="n">3</button><button class="n">4</button></div>
 <p><label><input type="checkbox" id="fill"> Computer plays all empty seats</label></p>
@@ -134,7 +140,41 @@ function throwDie(n){
 
 const rect=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="#14302b" stroke-width=".03"/>`;
 const txt=(x,y,t,s,f)=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle" dominant-baseline="central" fill="${f}">${t}</text>`;
+const JUMP={6:16,8:35,26:29,50:93,59:84,97:12,82:43,72:47,70:13,63:3};
+const ROWS=[[4,4],[2,7],[4,5],[1,10],[0,12],[0,12],[0,12],[0,12],[1,10],[3,6],[3,6],[4,4]];
+function sq(n){let r=0,i=n-1;while(i>=ROWS[r][1])i-=ROWS[r++][1];const[s,len]=ROWS[r];return[(s+(r%2?len-1-i:i)+.5)*1.25,15-(r+.5)*1.25]}
+function snakeBoard(){
+ let s=rect(0,0,15,15,'#12555c');
+ [[2,2],[13,2],[1.7,12],[13.3,12]].forEach(([a,b])=>{s+=`<circle cx="${a}" cy="${b+.3}" r="1.3" fill="#2f8f5b"/>`;for(let k=-2;k<3;k++)s+=`<ellipse cx="${a}" cy="${b-.3}" rx=".28" ry=".8" fill="#f29ab7" stroke="#fff" stroke-width=".05" transform="rotate(${k*36} ${a} ${b+.4})"/>`});
+ for(let n=1;n<=100;n++){const[x,y]=sq(n);s+=rect(x-.625,y-.625,1.25,1.25,['#fbf1d3','#bfe3da','#f8cdb4','#e3d6f3'][n%4])+txt(x,y-.3,n,.42,'#14302b')}
+ Object.entries(JUMP).forEach(([a,b],i)=>{const[x,y]=sq(+a),[u,v]=sq(b),dx=u-x,dy=v-y,l=Math.hypot(dx,dy),nx=-dy/l,ny=dx/l;
+  const line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity=".9"/>`;
+  if(b>a){let d=`M${x+nx*.3} ${y+ny*.3}l${dx} ${dy}M${x-nx*.3} ${y-ny*.3}l${dx} ${dy}`;
+   for(let k=.5;k<l;k+=.55)d+=`M${x+dx*k/l+nx*.3} ${y+dy*k/l+ny*.3}l${-nx*.6} ${-ny*.6}`;
+   s+=line(d,'#8a5a2b',.13)}
+  else{const d=`M${x} ${y}C${x+dx*.3+nx*1.4} ${y+dy*.3+ny*1.4} ${x+dx*.7-nx*1.4} ${y+dy*.7-ny*1.4} ${u} ${v}`,c=['#2e8b57','#b03a5b','#5b4bb5'][i%3];
+   s+=line(d,c,.36)+line(d,'#ffe08a" stroke-dasharray=".12 .4',.14)+`<circle cx="${x}" cy="${y}" r=".38" fill="${c}"/>`+[-.14,.14].map(e=>`<circle cx="${x+e}" cy="${y-.08}" r=".09" fill="#fff"/><circle cx="${x+e}" cy="${y-.08}" r=".045" fill="#000"/>`).join('')}
+ });
+ return s;
+}
+async function snakeMove(){
+ const g=gen,p=G.turn,t=G.tokens[p];let note='';
+ for(const d of G.dice.splice(0)){
+  chips();
+  if(!t[0]&&d!=1){note=`${NAMES[p]} needs a 1 to start. `;continue}
+  if(t[0]+d>100){note=`${NAMES[p]} needs an exact roll to reach 100. `;continue}
+  for(let i=0;i<d;i++){t[0]++;draw();tone(420+t[0]*4,.07);await wait(170);if(g!=gen)return}
+  const to=JUMP[t[0]];
+  if(to){const up=to>t[0];note=`${NAMES[p]} ${up?'climbed a ladder':'was bitten by a snake'}! `;say(note);await wait(400);if(g!=gen)return;
+   tune(up?[400,500,650,800]:[600,450,300,180],.11);t[0]=to;draw();await wait(600);if(g!=gen)return}
+  if(t[0]==100){G.phase='over';die.disabled=true;tune([523,659,784,1047],.16);speak(`${NAMES[p]} wins!`,`${bname(p)} জিতেছেন!`);return say(`${NAMES[p]} wins! Start a new game to play again.`)}
+ }
+ chips();
+ if(G.bonus){G.bonus--;return ready(note)}
+ next(note);
+}
 function staticBoard(){
+ if(G.snake)return snakeBoard();
  let s=rect(0,0,15,15,'#fffdf6');
  BASE.forEach(([x,y],p)=>{s+=rect(x,y,6,6,COL[p])+rect(x+1,y+1,4,4,'#fffdf6');
   for(let k=0;k<4;k++){const[a,b]=baseXY(p,k);s+=`<circle cx="${a}" cy="${b}" r=".55" fill="${COL[p]}" opacity=".25"/>`}});
@@ -195,6 +235,7 @@ function guti(x,y,z,p,n){
 }
 function draw(){
  let s=staticBoard()+'<defs>'+COL.map((c,i)=>`<radialGradient id="g${i}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${DARK[i]}"/></radialGradient>`).join('')+'</defs>';
+ if(G.snake){G.tokens.forEach((t,p)=>{if(G.type[p]=='off')return;const n=t[0],[x,y]=n?sq(n):[.5+p*.6,14.55];s+=guti(x+(n?(p-1.5)*.28:0),y,1.3,p,'')});svg.innerHTML=s;return}
  const can=G.phase=='move'&&G.type[G.turn]=='human'?moves():[];
  const list=[];
  G.tokens.forEach((t,p)=>{if(G.type[p]!='off')t.forEach((pos,k)=>list.push({p,k,pos,c:p==G.turn&&can.includes(k)}))});
@@ -223,9 +264,17 @@ function tone(f,dur=.08,delay=0,type='triangle',vol=.15){
 }
 const tune=(notes,gap,type)=>notes.forEach((f,i)=>tone(f,gap*1.6,i*gap,type));
 const rattle=()=>[0,.6,.64,1.05,1.2,1.35].forEach(t=>tone(150+Math.random()*350,.05,t,'square',.1));
-function speak(t){
+const BN={Red:'লাল',Green:'সবুজ',Yellow:'হলুদ',Blue:'নীল',Purple:'বেগুনি',Orange:'কমলা',Pink:'গোলাপি',Teal:'ফিরোজা'};
+const bname=p=>NAMES[p]===COLORS[p]?BN[NAMES[p]]:NAMES[p];
+function speak(t,bn){
  if(!$('voice').checked||!window.speechSynthesis)return;
- try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}
+ try{speechSynthesis.cancel();
+  const isBn=$('lang').value=='bn',u=new SpeechSynthesisUtterance(isBn?bn:t);
+  u.lang=isBn?'bn-BD':'en-US';
+  const all=speechSynthesis.getVoices(),v=all.find(x=>x.lang.toLowerCase().startsWith(isBn?'bn':'en'));
+  if(v)u.voice=v;
+  else if(isBn&&all.length)say('This device has no Bangla voice installed.');
+  speechSynthesis.speak(u)}catch(e){}
 }
 function begin(people){
  const order=[0,2,1,3],total=$('fill').checked?4:Math.max(2,people),type=['off','off','off','off'];
@@ -236,18 +285,20 @@ function begin(people){
  inputs.forEach((inp,p)=>NAMES[p]=inp.value.trim()||COLORS[p]);
  NAMES.forEach((n,i)=>$('s'+i).querySelector('em').textContent=n);
  type.forEach((t,i)=>{$('s'+i).classList.toggle('gone',t=='off');$('s'+i).querySelector('small').textContent=t=='cpu'?'Computer':'Person'});
- gen++;G={type,tokens:type.map(()=>[-1,-1,-1,-1]),turn:type.findIndex(t=>t!='off'),sixes:0,ranks:[],phase:'roll'};
+ gen++;G={type,tokens:type.map(()=>[-1,-1,-1,-1]),turn:type.findIndex(t=>t!='off'),sixes:0,ranks:[],phase:'roll',dice:[],bonus:0,snake:$('game').value=='s'};
+ if(G.snake){G.tokens=type.map(()=>[0]);}
+ svg.animate([{transform:'rotateY(90deg)'},{transform:'none'}],500);
  ready();
 }
 function ready(note=''){
- G.phase='roll';draw();seat(G.turn);
+ G.phase='roll';draw();seat(G.turn);chips();
  const cpu=G.type[G.turn]=='cpu';die.disabled=cpu;
  say(`${note}${NAMES[G.turn]}’s turn. ${cpu?'Computer is rolling.':'Roll the die.'}`);
- speak(`${note}${NAMES[G.turn]}, ${G.said===G.turn?'roll again':'your turn'}.`);G.said=G.turn;
+ speak(`${note}${NAMES[G.turn]}, ${G.said===G.turn?'roll again':'your turn'}.`,`${note.includes('captured')?'গুটি কাটা পড়েছে! ':note.includes('home')?'একটি গুটি ঘরে পৌঁছেছে! ':''}${bname(G.turn)}, ${G.said===G.turn?'আবার চালুন':'এবার আপনার চাল'}।`);G.said=G.turn;
  if(cpu){const g=gen;wait(700).then(()=>g==gen&&roll())}
 }
 function next(note){
- G.sixes=0;
+ G.sixes=0;G.dice=[];G.bonus=0;
  do G.turn=(G.turn+1)%4;while(G.type[G.turn]=='off'||G.ranks.includes(G.turn));
  ready(note);
 }
@@ -257,16 +308,33 @@ async function roll(){
  G.roll=1+Math.random()*6|0;throwDie(G.roll);rattle();await wait(1700);if(g!=gen)return;
  G.sixes=G.roll==6?G.sixes+1:0;
  let skip='';
- if(G.sixes==3)skip=`${NAMES[p]} rolled three 6s. `;
- else if(!moves().length)skip=`${NAMES[p]} rolled ${G.roll}: no move. `;
- if(skip){say(skip);await wait(900);if(g!=gen)return;
-  if(G.roll==6&&G.sixes<3)return ready(skip);
-  return next(skip)}
- G.phase='move';draw();say(`${NAMES[p]} rolled ${G.roll}. Pick a token.`);
- const m=moves();
- if(G.type[p]=='cpu'){await wait(500);if(g==gen)move(best(m))}
- else if(new Set(m.map(k=>G.tokens[p][k])).size==1){await wait(300);if(g==gen)move(m[0])}
+ if(G.sixes==3){G.dice=[];G.bonus=0;chips();const n=`${NAMES[p]} rolled three 6s. All cancelled. `;say(n);speak(n,`${bname(p)} তিনবার ছক্কা ফেলেছেন। সব বাতিল।`);await wait(2000);if(g==gen)next(n);return}
+ G.dice.push(G.roll);chips();
+ if(G.roll==6&&$('hold').checked)return ready(`${NAMES[p]} saved a 6. `);
+ if(G.roll==6)G.bonus++;
+ play();
 }
+async function play(note=''){
+ const g=gen,p=G.turn,usable=d=>[0,1,2,3].some(k=>legal(p,k,d)!==null);
+ G.phase='busy';
+ if(G.snake)return snakeMove();
+ if(!G.dice.some(usable)){
+  if(G.dice.length){note=`${NAMES[p]}: no move for ${G.dice.join(', ')}. `;say(note);await wait(1100);if(g!=gen)return;G.dice=[];chips()}
+  if(G.bonus){G.bonus--;return ready(note)}
+  return next(note);
+ }
+ const cpu=G.type[p]=='cpu';
+ G.i=G.dice.indexOf(cpu?Math.max(...G.dice.filter(usable)):G.dice.find(usable));G.roll=G.dice[G.i];
+ G.phase='move';draw();chips();say(`${note}${NAMES[p]}: ${G.dice.length>1?'tap a number, then a guti.':`move ${G.roll}.`}`);
+ const m=moves();
+ if(cpu){await wait(600);if(g==gen)move(best(m))}
+ else if(G.dice.length==1&&new Set(m.map(k=>G.tokens[p][k])).size==1){await wait(300);if(g==gen)move(m[0])}
+}
+function chips(){G.type.forEach((t,i)=>{if(t=='off')return;const s=$('s'+i).querySelector('small');
+ if(i!=G.turn||!G.dice.length){s.textContent=t=='cpu'?'Computer':'Person';return}
+ s.innerHTML=G.dice.map((d,j)=>`<button class="chip${G.phase=='move'&&j==G.i?' sel':''}" data-i="${j}" ${G.phase=='move'&&t=='human'&&[0,1,2,3].some(k=>legal(i,k,d)!==null)?'':'disabled'}>${d}</button>`).join('');
+})}
+addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c||c.disabled||G.phase!='move')return;G.i=+c.dataset.i;G.roll=G.dice[G.i];draw();chips()});
 function best(m){
  const p=G.turn;
  const danger=c=>!SAFE.includes(c)&&G.tokens.some((t,q)=>q!=p&&t.some(x=>{if(G.type[q]=='off'||x==56||x>50)return false;if(x<0)return false;const d=(c-cell(q,x)+52)%52;return d>0&&d<=6&&x+d<=50}));
@@ -283,18 +351,20 @@ async function move(k){
  G.phase='busy';
  let pos=G.tokens[p][k];
  while(pos<to){pos=pos<0?0:pos+1;G.tokens[p][k]=pos;draw();tone(420+pos*8,.07);await wait(110);if(g!=gen)return}
- let note='',bonus=G.roll==6;
+ G.dice.splice(G.i,1);chips();
+ let note='',bonus=false;
  if(to<=50&&!SAFE.includes(cell(p,to)))at(cell(p,to)).filter(o=>o.p!=p).forEach(o=>{G.tokens[o.p][o.k]=-1;bonus=true;note=`${NAMES[p]} captured ${NAMES[o.p]}! `;tune([500,330,180],.11,'sawtooth')});
  if(to==56){tune([523,659,784],.1);bonus=true;note=`${NAMES[p]} got a token home! `}
  if(G.tokens[p].every(x=>x==56)){
   G.ranks.push(p);
   const left=[0,1,2,3].filter(q=>G.type[q]!='off'&&!G.ranks.includes(q));
   if(left.length==1){G.ranks.push(left[0]);G.phase='over';draw();die.disabled=true;
-   tune([523,659,784,1047,784,1047],.16);speak(`Game over. ${NAMES[G.ranks[0]]} wins!`);
+   tune([523,659,784,1047,784,1047],.16);speak(`Game over. ${NAMES[G.ranks[0]]} wins!`,`খেলা শেষ। ${bname(G.ranks[0])} জিতেছেন!`);
    return say('Game over. '+G.ranks.map((q,i)=>`${i+1}. ${NAMES[q]}`).join(', '))}
   return next(`${NAMES[p]} finished in place ${G.ranks.length}! `);
  }
- bonus?ready(note):next(note);
+ if(bonus&&!(!$('hold').checked&&G.roll==6))G.bonus++;
+ play(note);
 }
 svg.onclick=e=>{const t=e.target.closest('.can');if(t)move(+t.dataset.k)};
 $('start').onclick=()=>$('ask').showModal();
