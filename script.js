@@ -157,15 +157,11 @@ const moves=()=>movable(G.roll);
 
 const DARK=['#6d0a18','#05401f','#8a6400','#08306b'];
 const PAL=[['Red','#d7263d','#6d0a18'],['Green','#138a4b','#05401f'],['Yellow','#f2b705','#8a6400'],['Blue','#1f6fd1','#08306b'],['Purple','#7b3fc4','#341265'],['Orange','#ee6c0a','#7a3000'],['Pink','#e0508f','#741c45'],['Teal','#0e98a0','#03474b']];
-const sels=[...document.querySelectorAll('#names input')].map((inp,i)=>{
- const s=document.createElement('select');
- s.innerHTML=PAL.map((c,j)=>`<option value="${j}">${c[0]}</option>`).join('');
- s.value=i;s.setAttribute('aria-label',inp.placeholder+' colour');inp.after(s);
- s.onchange=()=>{const o=sels.find(q=>q!=s&&q.value==s.value);if(o)o.value=s.dataset.old;sels.forEach(paint)};
- return s;
-});
-function paint(s){s.dataset.old=s.value;s.previousSibling.style.borderColor=PAL[s.value][1]}
-sels.forEach(paint);
+const DEF=PAL.slice(0,4).map(c=>c[1]),PICK=[...DEF];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const gap=(a,b)=>Math.hypot(...rgb(a).map((v,i)=>v-rgb(b)[i]));
+// the nearest named colour gives a blank seat its name
+const colorName=h=>PAL.reduce((m,c)=>gap(c[1],h)<gap(m[1],h)?c:m)[0];
 function guti(x,y,z,p,n){
  const f=`fill="url(#g${p})" stroke="#fff" stroke-width=".045"`;
  return `<g transform="translate(${x} ${y}) scale(${z})"><ellipse cx=".05" cy=".3" rx=".36" ry=".15" fill="#000" opacity=".3"/><ellipse cy=".23" rx=".35" ry=".16" ${f}/><path d="M-.27 .23Q-.08 .02-.11-.2L.11-.2Q.08 .02.27 .23Q0 .36-.27 .23Z" ${f}/><circle cy="-.27" r=".21" ${f}/><ellipse cx="-.07" cy="-.34" rx=".06" ry=".045" fill="#fff" opacity=".85"/>${txt(0,.17,n,.21,'#fff')}</g>`;
@@ -277,7 +273,7 @@ function award(){
   setTimeout(()=>{if(g==gen&&el.open)speak(`Congratulations ${G.team?pair(0):NAMES[w]}, you win!`,`অভিনন্দন ${bname(w)}${G.team?' ও '+bname(G.ranks[1]):''}, আপনারা জিতেছেন!`)},2600)},500);
 }
 const BN={Red:'লাল',Green:'সবুজ',Yellow:'হলুদ',Blue:'নীল',Purple:'বেগুনি',Orange:'কমলা',Pink:'গোলাপি',Teal:'ফিরোজা'};
-const bname=p=>NAMES[p]===COLORS[p]?BN[NAMES[p]]:NAMES[p];
+const bname=p=>NAMES[p]===COLORS[p]?NAMES[p].replace(/^[A-Za-z]+/,m=>BN[m]):NAMES[p];
 function speak(t,bn){
  if(!$('voice').checked||!window.speechSynthesis)return;
  try{speechSynthesis.cancel();
@@ -291,8 +287,11 @@ function speak(t,bn){
 function begin(people){
  const order=[0,2,1,3],team=$('team').checked,total=team||$('fill').checked?4:Math.max(2,people),type=['off','off','off','off'];
  order.slice(0,total).forEach((p,i)=>type[p]=i<people?'human':'cpu');
- const inputs=document.querySelectorAll('#names input');
- sels.forEach((s,i)=>{const[n,c,d]=PAL[s.value];COLORS[i]=n;COL[i]=c;DARK[i]=d;$('s'+i).style.setProperty('--c',c);$('s'+i).style.setProperty('--pip',n=='Yellow'?'#3a2800':'#fff');$('d'+i).setAttribute('aria-label',`Roll ${n} die`)});
+ const inputs=document.querySelectorAll('#names input[maxlength]');
+ const used={};
+ PICK.forEach((c,i)=>{const base=colorName(c),n=used[base]?`${base} ${++used[base]}`:(used[base]=1,base),[r,g,bl]=rgb(c);
+  COLORS[i]=n;COL[i]=c;DARK[i]='#'+rgb(c).map(v=>Math.round(v*.45).toString(16).padStart(2,'0')).join('');
+  $('s'+i).style.setProperty('--c',c);$('s'+i).style.setProperty('--pip',r*.3+g*.59+bl*.11>150?'#1a1a1a':'#fff');$('d'+i).setAttribute('aria-label',`Roll ${n} die`)});
  NAMES.splice(0,4,...COLORS);
  inputs.forEach((inp,p)=>NAMES[p]=inp.value.trim()||COLORS[p]);
  NAMES.forEach((n,i)=>$('s'+i).querySelector('em').textContent=n);
@@ -397,11 +396,15 @@ svg.onclick=e=>{const t=e.target.closest('.can');if(t)move(+t.dataset.k)};
 $('start').onclick=()=>$('ask').showModal();
 let count=2;
 const SEAT=['TL · Top left','TR · Top right','BR · Bottom right','BL · Bottom left'];
-document.querySelectorAll('#names input').forEach((inp,i)=>{
+document.querySelectorAll('#names input[maxlength]').forEach((inp,i)=>{
  const card=document.createElement('div');card.className='seatcard';card.style.order=[0,1,3,2][i];
- const dots=document.createElement('div');dots.className='dots';
- PAL.forEach((c,j)=>{const b=document.createElement('button');b.type='button';b.style.background=c[1];b.setAttribute('aria-label',`${c[0]} for ${SEAT[i]}`);b.onclick=()=>{sels[i].value=j;sels[i].onchange();setup()};dots.appendChild(b)});
- inp.before(card);card.innerHTML=`<div class="head"><span>${SEAT[i]}</span><i></i></div>`;card.append(inp,sels[i],dots);inp.placeholder=`Player ${[1,2,3,4][[0,2,1,3].indexOf(i)]}`;
+ const row=document.createElement('div');row.className='namerow';
+ const dot=document.createElement('button');dot.type='button';dot.className='dot';dot.setAttribute('aria-label',`Colour for ${SEAT[i]}`);
+ const dots=document.createElement('div');dots.className='dots';dots.hidden=true;
+ PAL.forEach(c=>{const b=document.createElement('button');b.type='button';b.style.background=c[1];b.setAttribute('aria-label',c[0]);
+  b.onclick=()=>{const o=PICK.indexOf(c[1]);if(o>=0&&o!=i)PICK[o]=PICK[i];PICK[i]=c[1];dots.hidden=true;setup()};dots.appendChild(b)});
+ dot.onclick=()=>{const open=dots.hidden;document.querySelectorAll('.dots').forEach(d=>d.hidden=true);dots.hidden=!open};
+ inp.before(card);card.innerHTML=`<div class="head"><span>${SEAT[i]}</span><i></i></div>`;row.append(inp,dot);card.append(row,dots);inp.placeholder=`Player ${[1,2,3,4][[0,2,1,3].indexOf(i)]}`;
 });
 function setup(){
  const team=$('team').checked,total=team||$('fill').checked?4:Math.max(2,count),order=[0,2,1,3];
@@ -411,14 +414,17 @@ function setup(){
   const at=order.indexOf(i),role=at>=total?'Empty':at<count?'Human':'Computer';
   card.dataset.role=role;card.querySelector('i').textContent=role;
   card.querySelectorAll('input,button').forEach(e=>e.disabled=role=='Empty');
-  card.querySelectorAll('.dots button').forEach((b,j)=>b.setAttribute('aria-pressed',+sels[i].value==j));
-  card.style.setProperty('--c',PAL[sels[i].value][1]);
+  card.style.setProperty('--c',PICK[i]);card.querySelector('input[maxlength]').style.borderColor=PICK[i];
+  card.querySelector('.dot').style.background=PICK[i];
+  card.querySelectorAll('.dots button').forEach((b,j)=>b.setAttribute('aria-pressed',PICK[i]==PAL[j][1]));
+  if(role=='Empty')card.querySelector('.dots').hidden=true;
  });
- $('sum').textContent=`${count} human · ${total-count} computer`;
+ const used=order.slice(0,total).map(i=>PICK[i]),alike=used.some((c,i)=>used.some((d,j)=>j>i&&gap(c,d)<60));
+ $('sum').textContent=alike?'⚠ Two colours look alike':`${count} human · ${total-count} computer`;
 }
 document.querySelectorAll('.n').forEach(b=>b.onclick=()=>{count=+b.textContent;setup()});
 $('fill').onchange=$('team').onchange=setup;
-$('reset').onclick=()=>{count=2;$('game').value='l';['fill','team','kacha'].forEach(i=>$(i).checked=false);document.querySelectorAll('#names input').forEach(i=>i.value='');sels.forEach((s,i)=>{s.value=i;paint(s)});setup()};
+$('reset').onclick=()=>{count=2;$('game').value='l';['fill','team','kacha'].forEach(i=>$(i).checked=false);document.querySelectorAll('#names input[maxlength]').forEach(i=>i.value='');DEF.forEach((c,i)=>PICK[i]=c);setup()};
 $('go').onclick=()=>{$('ask').close();begin(count)};
 setup();
 addEventListener('keydown',e=>{

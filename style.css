@@ -134,3 +134,29 @@ aside h1{margin:0;font-size:20px}aside #msg{margin:0}aside #start{margin:4px 0}}
 aside [hidden]{display:none}
 #win{max-height:94dvh;overflow:auto}
 #ask #go{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 18px #0a1324}
+.namerow{display:flex;align-items:center;gap:10px}
+#ask .dot{width:32px;height:32px;flex:none;padding:0;border-radius:50%;border:2px solid #f8fafc}
+.dots[hidden]{display:none}
+#ask .dots button{width:24px;height:24px}
+/* setup window: everything on one phone screen */
+@media(max-width:700px),(max-height:820px){
+#ask{padding:12px;width:min(560px,96vw);max-height:98dvh;border-radius:18px}
+#ask h2{font-size:18px}#ask header small,#ask .sw small{display:none}#ask header button{padding:2px 8px}
+#ask h3{margin:8px 0 4px;font-size:11px}
+#ask .top{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 8px}#ask .top>div{min-width:0}
+#ask #names{grid-template-columns:repeat(2,minmax(0,1fr))}#ask .opts{margin:6px 0}
+#ask .seg{padding:3px;gap:2px;grid-template-columns:repeat(4,minmax(0,1fr))}#ask .seg .n{width:100%;min-width:0;height:auto;padding:6px 0;font-size:14px}
+#ask .top select{padding:7px 6px}
+#ask #names{gap:6px}
+.seatcard{padding:6px;border-radius:12px;min-width:0}
+.seatcard .head{font-size:10px;margin-bottom:4px}
+.namerow{gap:5px}#ask #names input{min-width:0;padding:5px 7px}
+#ask .dot{width:26px;height:26px}
+.dots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;justify-items:center;margin-top:5px}
+#ask .dots button{width:20px;height:20px}
+.opts{margin:8px 0}.sw{padding:6px 10px;font-size:13px}
+#ask #go{padding:10px;position:static;box-shadow:none}}
+@media(orientation:landscape) and (max-height:560px){
+#ask{width:min(820px,96vw)}#ask header{display:none}#ask h3{margin:4px 0}
+#ask #names{grid-template-columns:repeat(4,1fr)}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);margin:6px 0}.sw{font-size:12px;gap:6px}.sw+.sw{border:0}}
