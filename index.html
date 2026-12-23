@@ -102,6 +102,7 @@ main{flex-direction:row}aside{width:220px}body{--side:calc(220px + var(--g))}bod
 <details><summary>Rules</summary>
 <p>Roll a 6 to bring a token out. A 6, a capture or reaching home gives another roll. With “Roll all, then move” on, keep rolling while you get 6s, then use each number on any guti. Three 6s in a row cancels them all and passes the turn.</p>
 <p>Landing on a rival sends it back to base, except on starred and coloured start squares. With blocking on, two rival tokens on one square can’t be passed or landed on.</p>
+<p>Snakes and ladders: roll a 1 to start. Every 1 gives another roll, all game. A 6 is just six steps, with no extra roll. Ladders take you up, snakes take you down, and you need the exact number to reach 100.</p>
 <p>You need the exact number to finish. Get all four home to win.</p>
 <p>In team play, partners can’t capture or block each other. In Ludo, once both partners have rolled a 6, use each roll on your own guti or your partner’s (keys 5–8). In Snakes and ladders, rolls move your partner once you reach 100. A team wins when both partners are home.</p>
 <p>With “Paka guti can turn kacha” on, a guti in the home lane can move backward to capture. Tap the red ring. It then goes a full round again before re-entering the home lane.</p>
@@ -184,6 +185,7 @@ async function snakeMove(){
  for(const d of G.dice.splice(0)){
   chips();const q=own(),t=G.tokens[q];
   if(!t[0]&&d!=1){note=`${NAMES[p]} needs a 1 to start. `;continue}
+  if(d==1){G.bonus++;note=`${NAMES[p]} rolled a 1. Roll again. `}
   if(t[0]+d>100){note=`${NAMES[p]} needs an exact roll to reach 100. `;continue}
   for(let i=0;i<d;i++){t[0]++;draw();hop(420+t[0]*4);await wait(170);if(g!=gen)return}
   const to=JUMP[t[0]];
@@ -328,6 +330,13 @@ const rattle=()=>{[0,.08,.17,.27].forEach(t=>noise(.04,t,2500,.3));[[.6,.8],[1.0
 const hop=f=>{tone(f,.09,0,'sine',.22,f*1.5);noise(.02,0,3000,.12)};
 const captureSound=()=>{noise(.2,0,500,.8);tone(700,.45,.05,'sawtooth',.12,90)};
 const homeSound=()=>[784,988,1175,1568].forEach((f,i)=>tone(f,.4,i*.08,'sine',.18));
+// iPhone: unlock audio on a tap, and play even with the silent switch on
+function unlock(){
+ if(!$('snd').checked)return;
+ try{if(navigator.audioSession)navigator.audioSession.type='playback';
+  audio();const src=ac.createBufferSource();src.buffer=ac.createBuffer(1,1,22050);src.connect(ac.destination);src.start(0)}catch(e){}
+}
+['touchend','click','keydown'].forEach(t=>addEventListener(t,unlock,true));
 let party;
 function hush(){if(party){party.disconnect();party=null}}
 function fanfare(){
@@ -417,6 +426,7 @@ async function roll(){
  if(G.phase!='roll')return;
  const g=gen,p=G.turn;G.phase='busy';die.disabled=true;
  G.roll=1+Math.random()*6|0;throwDie(G.roll);rattle();await wait(1700);if(g!=gen)return;
+ if(G.snake){G.dice=[G.roll];chips();return play()}
  G.sixes=G.roll==6?G.sixes+1:0;
  if(G.roll==6)G.six[p]=true;
  let skip='';
