@@ -160,3 +160,6 @@ aside [hidden]{display:none}
 #ask{width:min(820px,96vw)}#ask header{display:none}#ask h3{margin:4px 0}
 #ask #names{grid-template-columns:repeat(4,1fr)}
 .opts{display:grid;grid-template-columns:repeat(3,1fr);margin:6px 0}.sw{font-size:12px;gap:6px}.sw+.sw{border:0}}
+/* hidden sidebar: really hide it and centre the board */
+aside[hidden]{display:none!important}
+body:has(aside[hidden]) main{justify-content:center;align-items:center}
